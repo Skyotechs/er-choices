@@ -2,7 +2,7 @@ import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "./logger";
 
 const ADMIN_EMAIL = "jason.deluca@skyotechs.com";
-const ADMIN_REPORTS_URL = "https://erchoices.com/api/admin-ui#reports";
+const ADMIN_REPORTS_URL = "https://er-choices-production.up.railway.app/api/admin-ui#reports";
 // Use onboarding@resend.dev until erchoices.com domain is verified on Resend.
 // Once verified at https://resend.com/domains, switch to: "ER Choices <alerts@erchoices.com>"
 const FROM_EMAIL = "ER Choices <onboarding@resend.dev>";
