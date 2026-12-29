@@ -1,11 +1,18 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "./logger";
 
-const ADMIN_EMAIL = "jason.deluca@skyotechs.com";
-const ADMIN_REPORTS_URL = "https://er-choices-production.up.railway.app/api/admin-ui#reports";
-// Use onboarding@resend.dev until erchoices.com domain is verified on Resend.
-// Once verified at https://resend.com/domains, switch to: "ER Choices <alerts@erchoices.com>"
-const FROM_EMAIL = "ER Choices <onboarding@resend.dev>";
+// Report alert delivery.
+// - When RESEND_API_KEY is set (Railway), send directly through the Resend API.
+// - Otherwise, fall back to the Replit connectors SDK only when running on Replit.
+// - Otherwise, log a warning and skip (never throw; the report itself is already saved).
+const DEFAULT_REPORT_ALERT_TO = "jason.deluca@skyotechs.com";
+const DEFAULT_ADMIN_REPORTS_URL = "https://er-choices-production.up.railway.app/api/admin-ui#reports";
+// NOTE: as of Dec 29, 2026 the only verified Resend domain is mobilehealthrc.com.
+// erchoices.com is not yet added/verified in Resend, so direct sends from this default
+// sender will be rejected by Resend until that domain is verified (needs DNS records,
+// which require Nick's approval). Override with REPORT_ALERT_FROM.
+const DEFAULT_REPORT_ALERT_FROM = "ER Choices <alerts@erchoices.com>";
+const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 
 const ISSUE_LABELS: Record<string, string> = {
   wrong_name: "Wrong Name",
@@ -25,9 +32,21 @@ export interface ReportEmailParams {
   notes?: string | null;
 }
 
+function envOr(name: string, fallback: string): string {
+  const value = process.env[name]?.trim();
+  return value ? value : fallback;
+}
+
+export function isReplitRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(
+    env.REPLIT_DEPLOYMENT || env.REPL_ID || env.REPLIT_CONNECTORS_HOSTNAME || env.REPL_SLUG,
+  );
+}
+
 export async function sendReportAlert(params: ReportEmailParams): Promise<void> {
   const { reportId, hospitalName, hospitalId, issueType, notes } = params;
   const issueLabel = ISSUE_LABELS[issueType] ?? issueType;
+  const adminReportsUrl = envOr("ADMIN_REPORTS_URL", DEFAULT_ADMIN_REPORTS_URL);
 
   const html = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#f8fafc">
@@ -61,7 +80,7 @@ export async function sendReportAlert(params: ReportEmailParams): Promise<void> 
         </table>
 
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid #f1f5f9">
-          <a href="${ADMIN_REPORTS_URL}"
+          <a href="${escHtml(adminReportsUrl)}"
              style="display:inline-block;background:#c0392b;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:10px 20px;border-radius:8px">
             Review in Admin Dashboard →
           </a>
@@ -82,29 +101,55 @@ export async function sendReportAlert(params: ReportEmailParams): Promise<void> 
     notes ? `Notes: ${notes}` : null,
     `Hospital ID: ${hospitalId}`,
     ``,
-    `Review at: ${ADMIN_REPORTS_URL}`,
+    `Review at: ${adminReportsUrl}`,
   ]
     .filter((l) => l !== null)
     .join("\n");
 
+  const payload = {
+    from: envOr("REPORT_ALERT_FROM", DEFAULT_REPORT_ALERT_FROM),
+    to: [envOr("REPORT_ALERT_TO", DEFAULT_REPORT_ALERT_TO)],
+    subject: `[ER Choices] Report #${reportId}: ${issueLabel} — ${hospitalName}`,
+    html,
+    text,
+  };
+
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+
   try {
-    const connectors = new ReplitConnectors();
-    const response = await connectors.proxy("resend", "/emails", {
-      method: "POST",
-      body: JSON.stringify({
-        from: FROM_EMAIL,
-        to: [ADMIN_EMAIL],
-        subject: `[ER Choices] Report #${reportId}: ${issueLabel} — ${hospitalName}`,
-        html,
-        text,
-      }),
-    });
+    let response: Response;
+    let via: "resend" | "replit-connector";
+
+    if (apiKey) {
+      via = "resend";
+      response = await fetch(RESEND_EMAILS_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+    } else if (isReplitRuntime()) {
+      via = "replit-connector";
+      const connectors = new ReplitConnectors();
+      response = await connectors.proxy("resend", "/emails", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } else {
+      logger.warn(
+        { reportId },
+        "Report alert email skipped: RESEND_API_KEY is not set and this is not a Replit runtime",
+      );
+      return;
+    }
 
     if (!response.ok) {
       const body = await response.text();
-      logger.warn({ status: response.status, body }, "Resend API returned non-OK status");
+      logger.warn({ status: response.status, body, via }, "Resend API returned non-OK status");
     } else {
-      logger.info({ reportId, hospitalName, issueType }, "Report alert email sent");
+      logger.info({ reportId, hospitalName, issueType, via }, "Report alert email sent");
     }
   } catch (err) {
     // Non-fatal — log but don't fail the request
