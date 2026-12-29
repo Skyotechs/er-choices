@@ -11,6 +11,7 @@ import { parseStateBrowseQuery } from "../lib/state-browse-query";
 import { hospitalRecordIdentity, requireHospitalIdentity, requireHospitalStore } from "../lib/hospital-store";
 import { SPECIALITY_KEY, recordAdminSpecialities } from "@workspace/speciality";
 import { preserveSpecialityReview } from "../lib/speciality-store";
+import { adminSecretMatches } from "../lib/admin-auth";
 
 /** All fields that can be edited via the admin PATCH endpoint. */
 type HospitalUpdateFields = {
@@ -137,10 +138,9 @@ function normaliseOsmId(dbId: string): string {
 }
 
 function requireAdmin(req: any, res: any, next: any) {
-  const secret = process.env.ADMIN_SECRET;
   const auth = (req.headers["authorization"] as string) ?? "";
   const token = auth.replace(/^Bearer\s+/i, "");
-  if (!secret || token !== secret) {
+  if (!adminSecretMatches(token)) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }

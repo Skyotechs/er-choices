@@ -1,7 +1,9 @@
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { getReportsDb, hospitalReports } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { sendReportAlert } from "../lib/email";
+import { adminSecretMatches } from "../lib/admin-auth";
 
 const router = Router();
 
@@ -16,22 +18,33 @@ const VALID_ISSUE_TYPES = new Set([
 ]);
 
 function requireAdmin(req: any, res: any, next: any) {
-  const secret = process.env.ADMIN_SECRET;
   const auth = req.headers["authorization"] ?? "";
   const token = auth.replace(/^Bearer\s+/i, "");
-  if (!secret || token !== secret) {
+  if (!adminSecretMatches(token)) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
   next();
 }
 
-router.post("/reports", async (req, res) => {
+// Public and unauthenticated, so limit it per client before any validation.
+const reportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({ error: "Too many requests" });
+  },
+});
+
+router.post("/reports", reportLimiter, async (req, res) => {
   const { osmId, hospitalName, issueType, notes } = req.body ?? {};
   if (
-    typeof osmId !== "string" || !osmId.trim() ||
-    typeof hospitalName !== "string" || !hospitalName.trim() ||
-    !VALID_ISSUE_TYPES.has(issueType)
+    typeof osmId !== "string" || !osmId.trim() || osmId.length > 64 ||
+    typeof hospitalName !== "string" || !hospitalName.trim() || hospitalName.length > 200 ||
+    !VALID_ISSUE_TYPES.has(issueType) ||
+    (notes != null && (typeof notes !== "string" || notes.length > 2000))
   ) {
     res.status(400).json({ error: "Invalid request body" });
     return;

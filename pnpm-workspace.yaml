@@ -52,7 +52,7 @@ catalog:
   '@vitejs/plugin-react': ^5.0.4
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
-  drizzle-orm: ^0.45.1
+  drizzle-orm: ^0.45.4
   framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   # Must be this exact version because expo requires it
@@ -157,3 +157,15 @@ overrides:
   # drizzle-kit uses esbuild internally on an older version that's vulnerable, this overrides it
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
   esbuild: "0.27.3"
+  # Security: patched releases within the same major version (pnpm audit --prod)
+  "body-parser@>=2.0.0 <2.4.0": "^2.4.0"
+  "proxy-addr@<2.0.8": "^2.0.8"
+  "path-to-regexp@>=8.0.0 <8.4.0": "^8.4.0"
+  "qs@<6.16.1": "^6.16.1"
+  "picomatch@<2.3.2": "^2.3.2"
+  "shell-quote@<1.9.0": "^1.9.0"
+  "ws@>=6.0.0 <6.2.7": "^6.2.7"
+  "ws@>=7.0.0 <7.5.14": "^7.5.14"
+  "brace-expansion@<1.1.21": "^1.1.21"
+  "js-yaml@<3.15.2": "^3.15.2"
+  "browserslist@<4.28.7": "^4.28.7"

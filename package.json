@@ -99,7 +99,18 @@
       "@expo/ngrok-bin>@expo/ngrok-bin-win32-ia32": "-",
       "@expo/ngrok-bin>@expo/ngrok-bin-win32-x64": "-",
       "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0",
-      "esbuild": "0.27.3"
+      "esbuild": "0.27.3",
+      "body-parser@>=2.0.0 <2.4.0": "^2.4.0",
+      "proxy-addr@<2.0.8": "^2.0.8",
+      "path-to-regexp@>=8.0.0 <8.4.0": "^8.4.0",
+      "qs@<6.16.1": "^6.16.1",
+      "picomatch@<2.3.2": "^2.3.2",
+      "shell-quote@<1.9.0": "^1.9.0",
+      "ws@>=6.0.0 <6.2.7": "^6.2.7",
+      "ws@>=7.0.0 <7.5.14": "^7.5.14",
+      "brace-expansion@<1.1.21": "^1.1.21",
+      "js-yaml@<3.15.2": "^3.15.2",
+      "browserslist@<4.28.7": "^4.28.7"
     }
   }
 }

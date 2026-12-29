@@ -6,6 +6,7 @@ import fs from "fs";
 import path from "path";
 import { hospitalRecordIdentity, requireHospitalIdentity, requireHospitalStore } from "../lib/hospital-store";
 import { publicSpeciality } from "../lib/speciality-store";
+import { adminSecretMatches } from "../lib/admin-auth";
 
 
 const router = Router();
@@ -25,10 +26,9 @@ router.put("/admin/specialty-gaps/:id/resolve-all", requireAdmin, requireHospita
 router.post("/admin/seed", requireAdmin, requireHospitalStore);
 
 function requireAdmin(req: any, res: any, next: any) {
-  const secret = process.env.ADMIN_SECRET;
   const auth = (req.headers["authorization"] as string) ?? "";
   const token = auth.replace(/^Bearer\s+/i, "");
-  if (!secret || token !== secret) {
+  if (!adminSecretMatches(token)) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }

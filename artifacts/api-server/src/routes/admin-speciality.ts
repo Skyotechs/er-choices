@@ -6,11 +6,12 @@ import { UpdateAdminHospitalSpecialityBody } from "@workspace/api-zod";
 import { readSpecialityState, recordAdminSpecialities, SPECIALITY_KEY } from "@workspace/speciality";
 import { hospitalRecordIdentity, requireHospitalIdentity } from "../lib/hospital-store";
 import { specialityProvenanceUpdate } from "../lib/speciality-store";
+import { adminSecretMatches } from "../lib/admin-auth";
 
 const router = Router();
 const requireAdmin: RequestHandler = (req, res, next) => {
-  const secret = process.env.ADMIN_SECRET;
-  if (!secret || req.headers.authorization?.replace(/^Bearer\s+/i, "") !== secret) {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
+  if (!adminSecretMatches(token)) {
     res.status(401).json({ error: "Unauthorized" }); return;
   }
   next();

@@ -17,6 +17,8 @@ function compile(relative, dependencies, env = {
     console: { log() {}, error() {}, warn() {} },
     require(name) {
       if (name in dependencies) return dependencies[name];
+      // Run the real admin comparison against this fixture's environment.
+      if (name === "../lib/admin-auth") return compile("../src/lib/admin-auth.ts", { "node:crypto": crypto }, env);
       throw new Error(`Unexpected dependency: ${name} in ${relative}`);
     },
   };
